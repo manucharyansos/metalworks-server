@@ -98,6 +98,19 @@ class TaskApprovalCycleTest extends TestCase
         $this->assertNull(TaskNotification::withoutGlobalScopes()->find($foreign)->read_at);
     }
 
+    public function test_creator_receives_their_own_workshop_status_change_once(): void
+    {
+        $order = $this->createTask($this->laser());
+        $this->in($this->company, fn () => $order->forceFill(['creator_id' => $this->operator->id])->save());
+        $this->as($this->operator);
+        $this->act($order, 'confirmed')->assertOk();
+        $this->notes($this->operator)->assertJsonPath('unread_count', 2)
+            ->assertJsonPath('data.0.type', 'step.status_changed')
+            ->assertJsonPath('data.0.order_id', $order->id)
+            ->assertJsonPath('data.0.actor_id', $this->operator->id);
+        $this->notes($this->otherEngineer)->assertJsonCount(0, 'data');
+    }
+
     public function test_notifications_are_private_to_their_recipient_and_need_a_login(): void
     {
         $this->createTask($this->laser());
