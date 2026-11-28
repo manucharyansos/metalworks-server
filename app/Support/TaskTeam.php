@@ -5,18 +5,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class TaskTeam {
-    public static function workers() {
-        return User::query()->forRoles(MembershipAssignments::OPERATORS)
-            ->whereNotIn('users.id', User::query()->forRoles(['admin', 'manager', 'engineer', 'authenticatedUser'])->select('users.id'));
+    public static function workers(?int $factoryId = null) {
+        return User::query()->assignedToFactory($factoryId);
     }
-    public static function worker(int $id): User {
-        $user = self::workers()->whereKey($id)->first();
+    public static function worker(int $id, int $factoryId): User {
+        $user = self::workers($factoryId)->whereKey($id)->first();
         if ($user) return $user;
         // Name the person when they belong to this company, so the engineer knows whom to replace.
         $name = User::whereKey($id)->whereHas('memberships', fn ($q) => $q->where('company_id', app(CompanyContext::class)->id()))->value('name');
         throw ValidationException::withMessages(['operator_id' => [$name
-            ? sprintf('«%s»-ը այս ընկերության ակտիվ արտադրական աշխատակից չէ։ Վարչակազմը և ինժեներները չեն կարող կցվել։', $name)
-            : 'Ընտրեք այս ընկերության ակտիվ արտադրական աշխատակցին։ Վարչակազմը և ինժեներները չեն կարող կցվել։']]);
+            ? sprintf('«%s»-ը այս արտադրամասում գործող արտադրական հաստիք չունի։', $name)
+            : 'Ընտրեք այս արտադրամասի աշխատակցին։']]);
     }
     public static function version(FactoryOrder $step): string {
         $ids = $step->helpers->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
@@ -32,12 +31,12 @@ final class TaskTeam {
             $ids = array_values(array_unique(array_map('intval', $data['helper_ids']))); sort($ids);
             $operator = (int) $data['operator_id'];
             abort_if(in_array($operator, $ids, true), 422, 'Կատարողը չի կարող նաև օգնական լինել։');
-            self::worker($operator);
+            self::worker($operator, (int) $step->factory_id);
             $old = $step->helpers->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
             // A helper who stopped being production staff (now an engineer, or switched
             // off) leaves the team instead of blocking every save; anyone newly added must qualify.
-            $workers = self::workers()->whereIn('users.id', $ids)->pluck('users.id')->map(fn ($id) => (int) $id)->all();
-            foreach (array_diff($ids, $workers) as $id) if (!in_array($id, $old, true)) self::worker($id);
+            $workers = self::workers((int) $step->factory_id)->whereIn('users.id', $ids)->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+            foreach (array_diff($ids, $workers) as $id) if (!in_array($id, $old, true)) self::worker($id, (int) $step->factory_id);
             $ids = array_values(array_intersect($ids, $workers));
             if ((int) $step->operator_id === $operator && $old === $ids) return $step;
             // Team changes cannot silently invalidate already reserved time for participants.

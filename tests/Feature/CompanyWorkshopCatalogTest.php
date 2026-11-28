@@ -1378,12 +1378,12 @@ class CompanyWorkshopCatalogTest extends TestCase
         $this->getJson('/api/engineers/engineer?search=nothing-like-this', $this->headers())->assertOk()->assertJsonCount(0, 'orders');
     }
 
-    public function test_task_team_cross_workshop_access_and_atomic_helper_reservations(): void
+    public function test_task_team_workshop_assignments_and_atomic_helper_reservations(): void
     {
         $laser = $this->factories['DXF'];
         $bend = $this->factories['DLD'];
         $primary = $this->account('operator', $bend->id);
-        $helper = $this->account('operator');
+        $helper = $this->account('operator', $laser->id);
         $file = $this->file($laser->id, 'team.dxf');
         $this->as($this->engineer);
         $order = $this->postJson('/api/engineers/engineer', $this->payload([$file->id]), $this->headers())->assertCreated()->json('order');
@@ -1391,6 +1391,16 @@ class CompanyWorkshopCatalogTest extends TestCase
         $step = $this->in(fn () => Order::findOrFail($order['id'])->factoryOrders()->forWorkshops()->firstOrFail());
         $url = '/api/tasks/'.$order['id'].'/workshops/'.$step->id.'/team';
         $team = ['operator_id' => $primary->id, 'helper_ids' => [$helper->id], 'team_version' => $step->team_version];
+        $this->putJson($url, $team, $this->headers())->assertUnprocessable();
+        $this->in(function () use ($primary, $laser) {
+            $membership = CompanyMembership::where('user_id', $primary->id)->firstOrFail();
+            foreach ([['operator', $laser->id], ['manager', null]] as [$role, $factory]) {
+                $membership->assignments()->create(['user_id' => $primary->id,
+                    'role_id' => Role::where('name', $role)->value('id'), 'factory_id' => $factory]);
+            }
+        });
+        $otherWorker = $this->account('operator', $bend->id);
+        $this->putJson($url, array_replace($team, ['helper_ids' => [$otherWorker->id]]), $this->headers())->assertUnprocessable();
         $this->putJson($url, array_replace($team, ['helper_ids' => [$this->engineer->id]]), $this->headers())->assertUnprocessable();
         $this->putJson($url, array_replace($team, ['operator_id' => $this->manager->id]), $this->headers())->assertUnprocessable();
         $foreign = app(CompanyContext::class)->run($this->other, fn () => User::create(['name' => 'Other', 'email' => 'other-team@example.invalid', 'password' => 'test-password', 'role_id' => Role::where('name', 'operator')->value('id')]));
@@ -1438,7 +1448,7 @@ class CompanyWorkshopCatalogTest extends TestCase
         $laser = $this->factories['DXF'];
         $first = $this->account('operator', $laser->id);
         $second = $this->account('operator', $laser->id);
-        $helper = $this->account('operator');
+        $helper = $this->account('operator', $laser->id);
         $file = $this->file($laser->id, 'crew.dxf');
         $this->as($this->engineer);
         $order = $this->postJson('/api/engineers/engineer', $this->payload([$file->id]), $this->headers())->assertCreated()->json('order');
@@ -1449,6 +1459,7 @@ class CompanyWorkshopCatalogTest extends TestCase
         // The helper moves into engineering (an engineer position in the org chart, say).
         $this->in(function () use ($helper) {
             $membership = CompanyMembership::where('user_id', $helper->id)->firstOrFail();
+            $membership->assignments()->delete();
             \App\Models\MembershipAssignment::create(['membership_id' => $membership->id, 'user_id' => $helper->id,
                 'role_id' => Role::where('name', 'engineer')->value('id'), 'factory_id' => null]);
         });
