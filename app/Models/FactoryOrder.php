@@ -144,7 +144,7 @@ class FactoryOrder extends Model
                 (!$factoryOrder->exists || $factoryOrder->isDirty('operator_id') || $factoryOrder->isDirty('factory_id'))
             ) {
                 $operatorMatchesFactory = $factoryOrder->task_scoped_operator
-                    ? (bool) \App\Support\TaskTeam::worker((int) $factoryOrder->operator_id)
+                    ? (bool) \App\Support\TaskTeam::worker((int) $factoryOrder->operator_id, (int) $factoryOrder->factory_id)
                     : User::query()
                     ->whereKey($factoryOrder->operator_id)
                     ->assignedToFactory((int) $factoryOrder->factory_id)

@@ -40,7 +40,7 @@ final class TaskRouting
                 || in_array($order->status, ['canceled', 'cancelled'], true)) {
                 throw ValidationException::withMessages(['operator_id' => ['Ավարտված կամ չեղարկված աշխատանքի կատարողին փոխել հնարավոր չէ։']]);
             }
-            $operator = $locked->task_scoped_operator && $operatorId ? TaskTeam::worker($operatorId) : self::operator($operatorId, (int) $locked->factory_id);
+            $operator = $locked->task_scoped_operator && $operatorId ? TaskTeam::worker($operatorId, (int) $locked->factory_id) : self::operator($operatorId, (int) $locked->factory_id);
             if ((int) $locked->operator_id === (int) $operator?->id) return $locked;
             if ($locked->task_scoped_operator || $locked->helpers->isNotEmpty()) {
                 abort_if(\App\Models\OperatorBooking::active()->where('factory_order_id', $locked->id)->where('ends_at', '>', now('Asia/Yerevan')->format('Y-m-d H:i:s'))->lockForUpdate()->first(), 409, 'Նախ հանեք աշխատանքի ապագա ամրագրումները։');

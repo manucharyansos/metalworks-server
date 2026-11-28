@@ -16,9 +16,9 @@ final class StageReservation
     public static function reserve(User $actor, FactoryOrder $step, string $start, string $end, bool $allowWithoutShift = false): OperatorBooking
     {
         abort_if($start < CarbonImmutable::now('Asia/Yerevan')->format('Y-m-d H:i:s') || $end <= $start || substr($start, 0, 10) !== substr($end, 0, 10), 422, 'Ընտրեք ապագա միջակայք նույն աշխատանքային օրվա մեջ։');
-        $step->task_scoped_operator ? TaskTeam::worker((int) $step->operator_id) : TaskRouting::operator((int) $step->operator_id, (int) $step->factory_id);
+        $step->task_scoped_operator ? TaskTeam::worker((int) $step->operator_id, (int) $step->factory_id) : TaskRouting::operator((int) $step->operator_id, (int) $step->factory_id);
         $helpers = $step->helpers()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
-        foreach ($helpers as $id) TaskTeam::worker($id);
+        foreach ($helpers as $id) TaskTeam::worker($id, (int) $step->factory_id);
         $participants = array_values(array_unique([(int) $step->operator_id, ...$helpers])); sort($participants);
         foreach ($participants as $id) self::lockOperator($id);
         foreach ($participants as $id) {
