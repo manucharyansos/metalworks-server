@@ -126,7 +126,13 @@ final class TaskNotifier
 
     private static function send(?int $recipientId, ?User $actor, string $type, Order $order, ?FactoryOrder $step, string $message, array $data = []): void
     {
-        if (!$recipientId || ($actor && (int) $actor->id === (int) $recipientId)) return;
+        if (!$recipientId) return;
+        // Workshop updates belong in the creator's inbox even when the same
+        // employee performed the action under a production position.
+        $forCreator = (int) $order->creator_id === $recipientId && in_array($type, [
+            'step.status_changed', 'step.finished_review', 'request.submitted', 'request.withdrawn',
+        ], true);
+        if (!$forCreator && $actor && (int) $actor->id === $recipientId) return;
         try {
             TaskNotification::create([
                 'user_id' => $recipientId, 'actor_id' => $actor?->id, 'type' => $type,
