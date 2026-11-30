@@ -26,12 +26,10 @@ final class ProjectFilePlan
     public static function taskPlan(Pmp $pmp, array $selected, array $routing, array $visibility): ?array
     {
         $ids = TaskWorkflow::workshopIds($pmp, $selected, $routing, $visibility);
-        $graph = array_fill_keys($ids, []); $ordered = []; $hasPlan = false;
+        $graph = array_fill_keys($ids, []); $ordered = [];
         foreach ($pmp->files->whereIn('id', array_column($selected, 'id'))->reject(fn ($f) => $f->is_reference_file) as $file) {
-            if ($file->production_factory_ids === null) continue;
-            $hasPlan = true;
             $targets = TaskWorkflow::destinations($file, $routing);
-            $path = array_values(array_intersect($file->production_factory_ids, $targets));
+            $path = array_values(array_intersect($file->production_factory_ids ?? [], $targets));
             $path = array_merge($path, array_values(array_diff($targets, $path)));
             $previous = null;
             foreach ($path as $id) {
@@ -40,12 +38,20 @@ final class ProjectFilePlan
                 $previous = $id;
             }
         }
-        if (!$hasPlan) return null;
+        if (!$ids) return null;
         $ordered = array_merge($ordered, array_values(array_diff($ids, $ordered)));
-        foreach ($graph as &$dependencies) { $dependencies = array_values(array_unique($dependencies)); sort($dependencies); }
-        unset($dependencies);
         ProductionRoute::validateGraph($graph);
-        return ['mode' => 'custom', 'stages' => array_map(fn ($id) => ['factory_id' => (int) $id,
-            'predecessor_factory_ids' => $graph[$id], 'deadline' => null], $ordered)];
+        $sequence = [];
+        while ($ordered) {
+            foreach ($ordered as $index => $id) {
+                if (array_diff($graph[$id], $sequence)) continue;
+                $sequence[] = $id;
+                unset($ordered[$index]);
+                break;
+            }
+        }
+        return ['mode' => 'sequential', 'stages' => array_map(fn ($id) => [
+            'factory_id' => (int) $id, 'deadline' => null,
+        ], $sequence)];
     }
 }

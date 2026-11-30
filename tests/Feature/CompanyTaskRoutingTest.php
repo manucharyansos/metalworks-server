@@ -303,6 +303,27 @@ class CompanyTaskRoutingTest extends TestCase
         $this->assertFalse($powder->fresh()->is_blocked); $this->assertSame('pending', $order->fresh()->status);
     }
 
+    public function test_default_route_waits_for_completion_and_required_approval(): void
+    {
+        $data = $this->routePayload($this->routePlan('sequential'));
+        unset($data['production_route']);
+        $data['workshop_settings'] = [['factory_id' => $this->factories['DXF']->id, 'confirmation_required' => true, 'confirmation_method' => 'text', 'priority' => 'normal']];
+        $order = $this->createTask($data);
+        $steps = $order->factoryOrders()->orderBy('route_position')->get()->values();
+        $this->assertGreaterThan(1, $steps->count());
+        $this->assertSame($this->factories['DXF']->id, $steps[0]->factory_id);
+        foreach ($steps as $index => $step) {
+            $this->assertSame($index ? [$steps[$index - 1]->id] : [], $step->dependencyIds());
+            $this->assertSame($index > 0, $step->is_blocked);
+        }
+        $this->as($this->operator);
+        $this->act($order, 'finished', ['evidence_text' => 'Checked'])->assertOk();
+        $this->assertTrue($steps[1]->fresh()->is_blocked);
+        $this->as($this->engineer);
+        $this->approve($steps[0])->assertOk();
+        $this->assertFalse($steps[1]->fresh()->is_blocked);
+    }
+
     public function test_mixed_join_waits_for_all_predecessors_and_engineer_approval_then_notifies_once(): void
     {
         $powderOperator = $this->account('powder', 'operator', $this->factories['POWDER']->id);
