@@ -57,7 +57,7 @@ final class ProductionRoute
             $old = $step->dependencyIds(); sort($old); $sorted = $dependencyIds; sort($sorted);
             if ($old !== $sorted && ($step->isWorkCompleted() || $step->awaiting_engineer_confirmation || !in_array($step->status, [null, '', 'pending', 'waiting'], true))) self::invalid('Արդեն սկսված կամ ավարտված փուլի նախորդ փուլերը փոխել հնարավոր չէ։');
             if ($old !== $sorted && collect($dependencies)->contains(fn ($id) => in_array($byFactory->get($id)->status, ['canceled', 'cancelled'], true))) self::invalid('Չեղարկված փուլը չի կարող նոր նախորդ փուլ լինել։');
-            $deadline = $row['deadline'] ?? null;
+            $deadline = array_key_exists('deadline', $row) ? $row['deadline'] : $step->deadline;
             if (($step->isWorkCompleted() || $step->awaiting_engineer_confirmation || in_array($step->status, ['canceled', 'cancelled'], true)) && $deadline !== ($step->deadline ?: null)) self::invalid('Ավարտված կամ հաստատմանը սպասող փուլի ժամկետը պահպանվում է։');
             $graph[$factoryId] = $dependencies; $previous = $factoryId;
             $step->fill(['predecessor_ids' => $dependencyIds, 'depends_on_id' => $dependencyIds[0] ?? null, 'route_position' => $position, 'deadline' => $deadline]);

@@ -51,7 +51,7 @@ final class ProjectFilePlan
             }
         }
         return ['mode' => 'sequential', 'stages' => array_map(fn ($id) => [
-            'factory_id' => (int) $id, 'deadline' => null,
+            'factory_id' => (int) $id,
         ], $sequence)];
     }
 }
