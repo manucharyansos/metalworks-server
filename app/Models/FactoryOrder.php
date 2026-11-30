@@ -78,7 +78,7 @@ class FactoryOrder extends Model
 
     public function dependencyIds(): array
     {
-        return array_values(array_unique(array_map('intval', $this->predecessor_ids ?? ($this->depends_on_id ? [$this->depends_on_id] : []))));
+        return array_values(array_unique(array_map('intval', $this->predecessor_ids ?: ($this->depends_on_id ? [$this->depends_on_id] : []))));
     }
 
     private function prerequisites()

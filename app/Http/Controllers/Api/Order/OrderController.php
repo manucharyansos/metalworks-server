@@ -104,6 +104,10 @@ class OrderController extends Controller
                             'status' => $factory['status'] ?? 'waiting',
                         ]);
                     }
+                    \App\Support\ProductionRoute::apply($order, [
+                        'mode' => 'sequential',
+                        'stages' => array_map(fn ($factory) => ['factory_id' => $factory['id']], $validatedData['factories']),
+                    ]);
                 }
 
                 $order->dates()->create([
