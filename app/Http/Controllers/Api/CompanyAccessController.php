@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class CompanyAccessController extends Controller
 {
-    private const ROLES = ['authenticatedUser', 'manager', 'engineer', 'laser', 'bend', 'powder_catting'];
+    private const ROLES = ['authenticatedUser', 'manager', 'engineer', 'laser', 'bend', 'powder_catting', 'operator'];
 
     public function show(Request $request, string $user)
     {
@@ -37,6 +37,7 @@ class CompanyAccessController extends Controller
                 return [
                     'id' => $company->id, 'name' => $company->name, 'read_only' => $readOnly,
                     'selection_locked' => $readOnly || $company->id === app(CompanyContext::class)->id(),
+                    'positions' => $client ? [] : MembershipAssignments::positionOptions($company->id, $this->roles($request->user())),
                     'factories' => $client ? [] : Factory::withoutGlobalScope('company')->activeWorkshops()->where('company_id', $company->id)->orderBy('name')->get(['id', 'name']),
                     'access' => ['company_id' => $company->id, 'enabled' => $client ? Client::withoutGlobalScope('company')->where('company_id', $company->id)->where('user_id', $user->id)->where('access_enabled', true)->exists() : (bool) $membership?->is_active, ...($client ? [] : [
                         'role_id' => $membership?->role_id, 'factory_id' => $membership?->factory_id,

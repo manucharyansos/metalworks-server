@@ -65,14 +65,17 @@ class WorkersController extends Controller
 
         $companies = in_array($role, ['admin', 'manager'], true) ? CompanyManagement::companies($user) : new \Illuminate\Database\Eloquent\Collection();
 
+        $allowedRoles = $user->is_platform_admin ? self::WORKER_ROLE_NAMES : array_diff(self::WORKER_ROLE_NAMES, ['admin']);
         return response()->json([
+            'positions' => MembershipAssignments::positionOptions(app(CompanyContext::class)->id(), $allowedRoles),
             'roles' => Role::query()
-                ->whereIn('name', $user->is_platform_admin ? self::WORKER_ROLE_NAMES : array_diff(self::WORKER_ROLE_NAMES, ['admin']))
+                ->whereIn('name', $allowedRoles)
                 ->orderBy('name')
                 ->get(['id', 'name', 'value']),
             'can_manage_companies' => $companies->isNotEmpty(),
             'companies' => $companies->map(fn ($c) => [
                 ...$c->summary(),
+                'positions' => MembershipAssignments::positionOptions($c->id, $allowedRoles),
                 'factories' => Factory::withoutGlobalScope('company')->activeWorkshops()->where('company_id', $c->id)->get(['id', 'name', 'value']),
             ]),
             'factories' => Factory::activeWorkshops()

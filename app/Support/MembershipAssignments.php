@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Models\{CompanyMembership, Factory, Role};
+use App\Models\{CompanyMembership, CompanyPosition, Factory, Role};
 use Illuminate\Support\Facades\{DB, Schema, Validator};
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -11,6 +11,13 @@ final class MembershipAssignments
 {
     public const STAFF_ROLES = ['admin', 'manager', 'engineer', 'laser', 'bend', 'powder_catting', 'operator'];
     public const OPERATORS = ['laser', 'bend', 'powder_catting', 'operator'];
+
+    public static function positionOptions(int $companyId, array $allowedRoles)
+    {
+        return CompanyPosition::withoutGlobalScope('company')->where('company_id', $companyId)
+            ->where(fn ($query) => $query->whereNull('role_id')->orWhereHas('role', fn ($role) => $role->whereIn('name', $allowedRoles)))
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'role_id', 'factory_id']);
+    }
 
     public static function validate(array $data, array $allowedRoles): array
     {
@@ -29,6 +36,7 @@ final class MembershipAssignments
         $validated = Validator::make($data, [
             'assignments' => 'required|array|min:1|max:50',
             'assignments.*.role_id' => ['required', 'integer', Rule::exists('roles', 'id')->where(fn ($q) => $q->whereIn('name', $allowedRoles))],
+            'assignments.*.position_id' => 'nullable|integer|min:1',
             'assignments.*.factory_id' => 'nullable|integer|exists:factories,id',
         ])->validate();
         $roles = Role::whereIn('id', array_column($validated['assignments'], 'role_id'))->get()->keyBy('id');
@@ -41,7 +49,12 @@ final class MembershipAssignments
             $factory = $operator ? (int) $row['factory_id'] : null;
             $key = $role->id . ':' . ($factory ?? 0);
             if (isset($seen[$key])) throw ValidationException::withMessages(["assignments.$index.role_id" => ['This position and workshop are already selected.']]);
-            $seen[$key] = true; $result[] = ['role_id' => (int) $role->id, 'factory_id' => $factory];
+            $seen[$key] = true;
+            $assignment = ['role_id' => (int) $role->id, 'factory_id' => $factory];
+            if (array_key_exists('position_id', $row)) {
+                $assignment['position_id'] = $row['position_id'] === null ? null : (int) $row['position_id'];
+            }
+            $result[] = $assignment;
         }
         if ($roles->contains('name', 'authenticatedUser') && count($result) !== 1) throw ValidationException::withMessages(['assignments' => ['Customer access cannot be combined with employee positions in one company.']]);
         return $result;
@@ -53,6 +66,19 @@ final class MembershipAssignments
             $membership = CompanyMembership::whereKey($membership->id)->lockForUpdate()->firstOrFail();
             $ids = array_values(array_unique(array_filter(array_column($assignments, 'factory_id'))));
             if (Factory::activeWorkshops()->whereIn('id', $ids)->sharedLock()->get(['id'])->count() !== count($ids)) throw ValidationException::withMessages(['assignments' => ['Արտադրամասերի հասանելիությունը փոխվել է։ Թարմացրեք ընտրությունը։']]);
+            $positionIds = array_filter(array_column($assignments, 'position_id'));
+            $positions = $positionIds ? CompanyPosition::where('company_id', $membership->company_id)
+                ->whereIn('id', $positionIds)->sharedLock()->get()->keyBy('id') : collect();
+            $seenPositions = [];
+            foreach ($assignments as $index => $row) {
+                if (empty($row['position_id'])) continue;
+                $position = $positions->get($row['position_id']);
+                if (!$position || isset($seenPositions[$position->id]) ||
+                    ($position->role_id && ((int) $position->role_id !== (int) $row['role_id'] || (int) $position->factory_id !== (int) $row['factory_id']))) {
+                    throw ValidationException::withMessages(["assignments.$index.position_id" => ['Ընտրված հաստիքը չի համապատասխանում նշանակմանը։ Թարմացրեք ընտրությունը։']]);
+                }
+                $seenPositions[$position->id] = true;
+            }
             $oldRoles = self::roleNames($membership);
             $primary = $assignments[0];
             $membership->fill(['role_id' => $primary['role_id'], 'factory_id' => $primary['factory_id']])->saveQuietly();

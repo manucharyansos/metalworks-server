@@ -79,6 +79,26 @@ class CompanyOrgChartTest extends TestCase
         $this->assertSame($laser, $this->rows($employee)[0]['position_id']);
     }
 
+    public function test_staff_form_uses_the_same_company_position_as_the_chart(): void
+    {
+        $employee = $this->account($this->a, 'designer@example.invalid', 'engineer');
+        $this->as($this->manager);
+        $design = $this->position('Designer', 'engineer');
+        $foreign = $this->in($this->b, fn () => CompanyPosition::create(['name' => 'Other company']));
+        $options = $this->getJson('/api/staff/worker-options', $this->headers())->assertOk()->json('positions');
+        $this->assertContains($design, array_column($options, 'id'));
+        $this->assertNotContains($foreign->id, array_column($options, 'id'));
+        $url = "/api/staff-assignments/{$employee->id}";
+        $row = ['role_id' => $this->role('engineer'), 'position_id' => $design];
+        $this->putJson($url, ['assignments' => [$row]], $this->headers())->assertOk()->assertJsonPath('assignments.0.position.name', 'Designer');
+        $chart = $this->getJson('/api/org-chart', $this->headers())->assertOk();
+        $this->assertSame([$employee->id], array_column($this->find($chart, $design)['members'], 'user_id'));
+        foreach ([['position_id' => $foreign->id], ['role_id' => $this->role('manager')]] as $invalid) {
+            $this->putJson($url, ['assignments' => [$invalid + $row]], $this->headers())->assertUnprocessable();
+        }
+        $this->assertSame($design, $this->rows($employee)[0]['position_id']);
+    }
+
     public function test_changing_a_position_changes_its_holders_and_the_tree_stays_a_tree(): void
     {
         $employee = $this->account($this->a, 'employee@example.invalid', 'engineer');

@@ -14,6 +14,7 @@ class StaffAssignmentController extends Controller
         $membership = $this->membership($user);
         return response()->json([
             'assignments' => MembershipAssignments::rows($membership),
+            'positions' => MembershipAssignments::positionOptions($membership->company_id, $this->allowedRoles($request)),
             'roles' => Role::whereIn('name', $this->allowedRoles($request))->orderBy('name')->get(['id', 'name', 'value']),
             'factories' => Factory::activeWorkshops()->orderBy('name')->get(['id', 'name']),
             'read_only' => $this->protected($request, $user),
