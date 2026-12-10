@@ -280,6 +280,32 @@ class RegistrationRequestsTest extends TestCase
         $this->assertDatabaseMissing('membership_permissions', ['membership_id' => $membership->id]);
     }
 
+    public function test_removed_employee_can_apply_again_and_receives_mail_only_on_approval(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.from.address' => 'workspace@example.invalid']);
+        \Illuminate\Support\Facades\Mail::fake();
+        $payload = $this->payload(['is_employee' => true, 'last_name' => 'Surname', 'job_title' => 'Designer']);
+        $this->postJson('/api/register', $payload)->assertStatus(202);
+        $application = RegistrationRequest::firstOrFail();
+        $role = ['role_id' => $this->role('engineer')];
+        $this->actingManager($this->manager);
+        $this->postJson($this->reviewUrl($application), $role)->assertOk();
+        $userId = $application->fresh()->user_id;
+        $this->publicAgain();
+        $this->postJson('/api/register', $payload, ['X-Locale' => 'hy'])->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'Դուք արդեն մուտք ունեք այս ընկերություն։ Սեղմեք «Մուտք գործել»։');
+        $this->actingManager($this->manager);
+        $this->deleteJson("/api/workers/$userId")->assertOk();
+        $this->publicAgain();
+        $this->postJson('/api/register', $payload, ['X-Locale' => 'hy'])->assertStatus(202);
+        $this->assertNull($application->fresh()->user_id);
+        $this->assertDatabaseHas('company_memberships', ['user_id' => $userId, 'is_active' => false]);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationApproved::class, 1);
+        $this->actingManager($this->manager);
+        $this->postJson($this->reviewUrl($application), $role)->assertOk()->assertJsonPath('user_id', $userId);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationApproved::class, 2);
+    }
+
     public function test_registration_limits_abuse_and_validation_does_not_create_accounts(): void
     {
         for ($i = 0; $i < 5; $i++) $this->postJson('/api/register', [])->assertUnprocessable();

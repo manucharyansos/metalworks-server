@@ -63,10 +63,10 @@ class RegistrationRequestController extends Controller
             DB::transaction(function () use ($data, $company): void {
                 $existing = User::withoutGlobalScope('company')->where('email', $data['email'])->lockForUpdate()->first();
                 if ($existing && !Hash::check($data['password'], $existing->password)) {
-                    throw ValidationException::withMessages(['email' => ['For an existing account, enter its current password.']]);
+                    throw ValidationException::withMessages(['email' => [__('registration.current_password')]]);
                 }
                 if ($existing && CompanyMembership::where('company_id', $company->id)->where('user_id', $existing->id)->where('is_active', true)->exists()) {
-                    throw ValidationException::withMessages(['email' => ['This account already has access to the selected company.']]);
+                    throw ValidationException::withMessages(['email' => [__('registration.already_active')]]);
                 }
                 $employee = (bool) $data['is_employee'];
                 $type = $employee ? 'employee' : 'client';
@@ -74,7 +74,10 @@ class RegistrationRequestController extends Controller
                 if ($application?->status === 'pending' && !$existing && !Hash::check($data['password'], $application->password_hash ?? '')) {
                     throw ValidationException::withMessages(['email' => ['A request for this email is already awaiting review.']]);
                 }
-                if ($application?->status === 'approved') {
+                if ($application?->status === 'approved' && !(
+                    $employee && $existing && (int) $application->user_id === (int) $existing->id
+                    && CompanyMembership::where('company_id', $company->id)->where('user_id', $existing->id)->where('is_active', false)->exists()
+                )) {
                     throw ValidationException::withMessages(['email' => ['Please contact the company manager about your existing access.']]);
                 }
                 $values = [
@@ -82,7 +85,7 @@ class RegistrationRequestController extends Controller
                     'patronymic' => $data['patronymic'] ?? null, 'email' => $data['email'],
                     'type' => $employee ? 'employee' : 'client', 'job_title' => $employee ? $data['job_title'] : null,
                     'password_hash' => $existing ? null : Hash::make($data['password']),
-                    'existing_user_id' => $existing?->id, 'status' => 'pending',
+                    'existing_user_id' => $existing?->id, 'user_id' => null, 'status' => 'pending',
                     'reviewed_by' => null, 'reviewed_at' => null,
                     'locale' => in_array(app()->getLocale(), ['hy', 'ru', 'en'], true) ? app()->getLocale() : 'hy',
                     'notification_status' => null, 'notification_sent_at' => null,
