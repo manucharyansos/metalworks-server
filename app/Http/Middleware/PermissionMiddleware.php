@@ -32,7 +32,7 @@ class PermissionMiddleware
         }
 
         if (! $user->hasPermission($slug)) {
-            abort(403, "Դուք չունեք '{$slug}' թույլտվություն");
+            abort(403, __("Դուք չունեք ':permission' թույլտվություն", ['permission' => $slug]));
         }
 
         return $next($request);

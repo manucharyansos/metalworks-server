@@ -28,7 +28,7 @@ class OrderCreated extends Mailable
     public function build(): OrderCreated
     {
         return $this->markdown('emails.orders.created')
-            ->subject('New Order Created')
+            ->subject(__('New Order Created'))
             ->with([
                 'order' => $this->order,
                 'orderUrl' => $this->orderUrl,

@@ -125,7 +125,7 @@ final class QuoteRequests
         $name = Str::limit(basename(str_replace('\\', '/', (string) $file->getClientOriginalName())), 250, '');
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         if (!in_array($extension, self::EXTENSIONS, true)) {
-            throw ValidationException::withMessages(['file' => ['Այս ձևաչափի ֆայլ չի ընդունվում։ Թույլատրված են՝ '.implode(', ', self::EXTENSIONS).'։']]);
+            throw ValidationException::withMessages(['file' => [__('This file format is not accepted. Allowed formats: :formats', ['formats' => implode(', ', self::EXTENSIONS)])]]);
         }
         // A flat drawing is cut on the sheet laser unless the customer says otherwise.
         if (!array_key_exists('workshop_ids', $data) && $extension === 'dxf') {
@@ -142,7 +142,7 @@ final class QuoteRequests
                 self::lockCustomer($customer);
                 $draft = self::draft($customer) ?? QuoteRequest::create(['customer_id' => $customer->id, 'status' => 'draft']);
                 if ($draft->items()->count() >= self::MAX_ITEMS) {
-                    throw ValidationException::withMessages(['file' => [sprintf('Մեկ հայտում կարելի է ավելացնել առավելագույնը %d ֆայլ։', self::MAX_ITEMS)]]);
+                    throw ValidationException::withMessages(['file' => [sprintf(__('Մեկ հայտում կարելի է ավելացնել առավելագույնը %d ֆայլ։'), self::MAX_ITEMS)]]);
                 }
                 return QuoteRequestItem::create(array_merge(['quantity' => 1], $fields, [
                     'quote_request_id' => $draft->id, 'path' => $stored, 'original_name' => $name, 'size' => (int) $file->getSize(),

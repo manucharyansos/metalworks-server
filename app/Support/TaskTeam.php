@@ -14,7 +14,7 @@ final class TaskTeam {
         // Name the person when they belong to this company, so the engineer knows whom to replace.
         $name = User::whereKey($id)->whereHas('memberships', fn ($q) => $q->where('company_id', app(CompanyContext::class)->id()))->value('name');
         throw ValidationException::withMessages(['operator_id' => [$name
-            ? sprintf('«%s»-ը այս արտադրամասում գործող արտադրական հաստիք չունի։', $name)
+            ? sprintf(__('«%s»-ը այս արտադրամասում գործող արտադրական հաստիք չունի։'), $name)
             : 'Ընտրեք այս արտադրամասի աշխատակցին։']]);
     }
     public static function version(FactoryOrder $step): string {

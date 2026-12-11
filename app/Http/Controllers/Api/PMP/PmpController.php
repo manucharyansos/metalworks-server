@@ -180,12 +180,12 @@ class PmpController extends Controller
             // group) cannot share one. An unchanged name is never re-checked.
             if ($pmp->group_name !== $data['group_name']) {
                 $taken = Pmp::whereKeyNot($pmp->id)->where('group_name', $data['group_name'])->value('group');
-                if ($taken !== null) throw ValidationException::withMessages(['group_name' => [sprintf('«%s» անունով խումբ արդեն կա (%s)։', $data['group_name'], $taken)]]);
+                if ($taken !== null) throw ValidationException::withMessages(['group_name' => [sprintf(__('«%s» անունով խումբ արդեն կա (%s)։'), $data['group_name'], $taken)]]);
                 $pmp->update(['group_name' => $data['group_name']]);
             }
             if ($remote->remote_number_name !== $data['remote_number_name']) {
                 $taken = RemoteNumber::where('pmp_id', $pmp->id)->whereKeyNot($remote->id)->where('remote_number_name', $data['remote_number_name'])->value('remote_number');
-                if ($taken !== null) throw ValidationException::withMessages(['remote_number_name' => [sprintf('Այս խմբում «%s» անունով ենթախումբ արդեն կա (%s)։', $data['remote_number_name'], $taken)]]);
+                if ($taken !== null) throw ValidationException::withMessages(['remote_number_name' => [sprintf(__('Այս խմբում «%s» անունով ենթախումբ արդեն կա (%s)։'), $data['remote_number_name'], $taken)]]);
                 $remote->update(['remote_number_name' => $data['remote_number_name']]);
             }
         }, 3);

@@ -107,7 +107,7 @@ class OrgChartController extends Controller
                 if ($same !== false) {
                     if ($rows[$same]['position_id']) {
                         $name = CompanyPosition::whereKey($rows[$same]['position_id'])->value('name');
-                        throw ValidationException::withMessages(['position' => [sprintf('Աշխատակիցն այս մուտքի մակարդակն արդեն ունի «%s» հաստիքում։ Տեղափոխեք նրան այնտեղից։', $name)]]);
+                        throw ValidationException::withMessages(['position' => [sprintf(__('Աշխատակիցն այս մուտքի մակարդակն արդեն ունի «%s» հաստիքում։ Տեղափոխեք նրան այնտեղից։'), $name)]]);
                     }
                     $rows[$same]['position_id'] = $target['position_id'];
                     if ($index !== false) unset($rows[$index]);

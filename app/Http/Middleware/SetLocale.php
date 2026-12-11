@@ -14,6 +14,7 @@ class SetLocale
                 ?: $request->query('lang')
                     ?: config('app.locale');
 
+        $loc = is_string($loc) ? strtolower(explode('-', $loc)[0]) : null;
         $loc = in_array($loc, ['hy','ru','en']) ? $loc : config('app.locale');
         app()->setLocale($loc);
 

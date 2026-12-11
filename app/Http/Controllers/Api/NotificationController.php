@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\TaskNotification;
+use App\Support\TaskNotificationMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,8 @@ class NotificationController extends Controller
         $limit = max(1, min((int) $request->query('limit', 30), 100));
 
         return response()->json([
-            'data' => $mine()->orderByDesc('id')->limit($limit)->get(),
+            'data' => $mine()->orderByDesc('id')->limit($limit)->get()
+                ->map(fn (TaskNotification $item) => ['message' => TaskNotificationMessage::forLocale($item)] + $item->toArray()),
             'unread_count' => $mine()->whereNull('read_at')->count(),
         ]);
     }

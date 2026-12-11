@@ -76,7 +76,7 @@ final class ProjectFilePolicy
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if (!in_array('*', $allowed, true) && !in_array($extension, $allowed, true)) {
             throw ValidationException::withMessages(['file' => [$allowed
-                ? 'Ֆայլի տեսակը թույլատրված չէ։ Թույլատրելի են՝ '.implode(', ', $allowed)
+                ? __('File type is not allowed. Allowed formats: :formats', ['formats' => implode(', ', $allowed)])
                 : 'Այս ֆայլերի բաժնի համար թույլատրելի ձևաչափ դեռ սահմանված չէ։']]);
         }
     }
