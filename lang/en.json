@@ -6,7 +6,7 @@
   "INFO/PDF-ը տեղեկատու բաժիններ են։ Ընտրեք արտադրամաս։": "INFO/PDF are reference sections. Choose a workshop.",
   "Individual permission migration-ը դեռ կիրառված չէ։": "The individual permissions migration has not been applied.",
   "«%s» անունով խումբ արդեն կա (%s)։": "A group named “%s” already exists (%s).",
-  "«%s»-ը այս արտադրամասում գործող արտադրական հաստիք չունի։": "“%s” does not hold an active production position in this workshop.",
+  "«%s»-ը այս արտադրամասում գործող արտադրական հաստիք չունի։": "«%s» does not hold an active production position in this workshop.",
   "«%s»-ը օգտագործվում է %d առաջադրանքում%s։ Առաջադրանքների ֆայլերն ու պատմությունը պահպանելու համար այն ջնջել հնարավոր չէ։ Կարող եք վերանվանել այն կամ նախ ջնջել այդ առաջադրանքները։": "“%s” is used in %d tasks%s. Deletion is blocked to preserve their files and history. Rename the record or delete those tasks first.",
   "Այս անունով ֆայլ արդեն կա ընտրված բաժնում կամ ընտրության մեջ։ Փոխեք ֆայլի անունը կամ ավելացրեք նոր տարբերակ։": "A file with this name already exists in the section or selection. Rename it or add a new version.",
   "Այս աշխատանքի կազմը փոխել հնարավոր չէ։": "The team for this job cannot be changed.",

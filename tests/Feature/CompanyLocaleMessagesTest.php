@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\TaskNotification;
 use App\Support\TaskNotificationMessage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class CompanyLocaleMessagesTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_language_follows_each_request_and_preserves_employee_input(): void
     {
         Route::get('api/test-localized-response', fn () => response()->json([
@@ -20,6 +23,17 @@ class CompanyLocaleMessagesTest extends TestCase
                 ->assertStatus(401)->assertHeader('Content-Language', $locale)
                 ->assertJsonPath('message', $message)->assertJsonPath('data.note', 'Unauthenticated.');
         }
+    }
+
+    public function test_registration_errors_follow_the_selected_language(): void
+    {
+        foreach (['hy', 'ru', 'en'] as $locale) {
+            $response = $this->postJson('/api/register', [], ['X-Locale' => $locale])
+                ->assertUnprocessable()->assertHeader('Content-Language', $locale);
+            $errors[$locale] = $response->json('errors.email.0');
+            $this->assertNotEmpty($errors[$locale]);
+        }
+        $this->assertCount(3, array_unique($errors));
     }
 
     public function test_saved_notification_keeps_the_original_employee_note_in_each_language(): void
