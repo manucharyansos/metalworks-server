@@ -18,6 +18,7 @@ class LocalizeApiMessages
         $locale = is_string($requested) ? strtolower(explode('-', $requested)[0]) : null;
         if (!in_array($locale, ['hy', 'ru', 'en'], true)) return $next($request);
 
+        $request->attributes->set('requested_message_locale', $locale);
         app()->setLocale($locale);
         $response = $next($request);
         if (!$response instanceof JsonResponse) return $response;

@@ -15,9 +15,15 @@ class NotificationController extends Controller
         $mine = fn () => TaskNotification::where('user_id', $request->user()->id);
         $limit = max(1, min((int) $request->query('limit', 30), 100));
 
+        $notifications = $mine()->orderByDesc('id')->limit($limit)->get();
+        if ($request->attributes->has('requested_message_locale')) {
+            $notifications = $notifications->map(fn (TaskNotification $item) =>
+                ['message' => TaskNotificationMessage::forLocale($item)] + $item->toArray()
+            );
+        }
+
         return response()->json([
-            'data' => $mine()->orderByDesc('id')->limit($limit)->get()
-                ->map(fn (TaskNotification $item) => ['message' => TaskNotificationMessage::forLocale($item)] + $item->toArray()),
+            'data' => $notifications,
             'unread_count' => $mine()->whereNull('read_at')->count(),
         ]);
     }
